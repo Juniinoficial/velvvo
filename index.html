@@ -1557,6 +1557,25 @@
         </div>
 
         <div class="divider"></div>
+        <!-- Migração Somente Leitura do LASTRO -->
+        <div class="card-title">Migrar Histórico do LASTRO (Somente Leitura)</div>
+        <p class="muted" style="font-size:0.75rem;margin:0;line-height:1.45">
+          Cole a URL ou o ID da planilha Google Sheets do LASTRO para importar todo o histórico (Entregas, Bônus, TBRs com links de fotos, Notas Semanais e Indicações). O LASTRO <strong>não é alterado</strong> e você pode rodar de novo sem duplicar dados.
+        </p>
+        <div class="field">
+          <label for="cfg-lastro-ref">URL ou ID da Planilha do LASTRO</label>
+          <input type="text" id="cfg-lastro-ref" placeholder="https://docs.google.com/spreadsheets/d/.../edit" />
+        </div>
+        <label class="toggle-row" for="cfg-lastro-import-cfg">
+          <span style="font-size:0.78rem">Importar também tarifas e meta SLA do LASTRO</span>
+          <input type="checkbox" id="cfg-lastro-import-cfg" checked />
+        </label>
+        <div class="btn-row">
+          <button type="button" id="btn-migrate-lastro" class="btn btn-ok" style="flex:1">Importar Histórico do LASTRO Agora</button>
+        </div>
+        <div id="lastro-migration-report" class="metric-box hidden" style="font-size:0.76rem;line-height:1.5"></div>
+
+        <div class="divider"></div>
         <!-- Seleção do Veículo -->
         <div class="card-title">Catálogo de Veículo (Marca · Modelo · Ano · Versão)</div>
         <div class="grid-2">
@@ -2011,6 +2030,7 @@
       VEICULO_ODOMETRO_ATUAL: '0',
       VEICULO_SOC_ATUAL: '80',
       VEICULO_TANQUE_PCT: '100',
+      LASTRO_SHEET_REF: '',
       TEMA: 'auto'
     };
 
@@ -2386,7 +2406,7 @@
     }
 
     function calcWeekSla(cycleKey) {
-      const days = state.entregas.filter(e => (e.Semana_Ciclo || getCycleInfo(e.Data).key) === cycleKey && !isFolga(e));
+      const days = state.entregas.filter(e => getCycleInfo(e.Data).key === cycleKey && !isFolga(e));
       const slas = days.map(calcDaySla).filter(v => v !== null);
       if (!slas.length) return { avg: null, daysCount: 0, entregues: 0 };
       const avg = slas.reduce((a, b) => a + b, 0) / slas.length;
@@ -3458,6 +3478,8 @@
     function openSettingsModal() {
       const c = state.config;
       $('cfg-endpoint').value = getEndpoint();
+      $('cfg-lastro-ref').value = c.LASTRO_SHEET_REF || '';
+      $('lastro-migration-report').classList.add('hidden');
       populateBrands(c.VEICULO_MARCA);
 
       $('cfg-v-prop').value = c.VEICULO_PROPULSAO || 'BEV';
@@ -3820,12 +3842,56 @@
           CUSTO_FIXO_SEGURO: $('cfg-fix-seguro').value,
           CUSTO_FIXO_IPVA_MES: $('cfg-fix-ipva').value,
           CUSTO_FIXO_CASA: $('cfg-fix-casa').value,
-          CUSTO_FIXO_OUTROS: $('cfg-fix-outros').value
+          CUSTO_FIXO_OUTROS: $('cfg-fix-outros').value,
+          LASTRO_SHEET_REF: $('cfg-lastro-ref').value.trim()
         });
 
         await pushAction('saveConfig', newCfg, () => { state.config = newCfg; });
         $('settings-modal').classList.add('hidden');
         toast('Configurações salvas.');
+      });
+
+      // Migração direta do LASTRO (somente leitura)
+      $('btn-migrate-lastro').addEventListener('click', async () => {
+        const ep = $('cfg-endpoint').value.trim() || getEndpoint();
+        if (!ep) {
+          toast('Primeiro cole e salve a URL do Web App do VELVVO acima.');
+          return;
+        }
+        localStorage.setItem(ENDPOINT_KEY, ep);
+        const ref = $('cfg-lastro-ref').value.trim();
+        if (!ref) {
+          toast('Cole a URL ou o ID da planilha do LASTRO.');
+          return;
+        }
+        const importConfig = $('cfg-lastro-import-cfg').checked;
+        const btn = $('btn-migrate-lastro');
+        const box = $('lastro-migration-report');
+        btn.disabled = true;
+        btn.textContent = 'Importando dados do LASTRO...';
+        box.classList.remove('hidden');
+        box.innerHTML = '<span class="muted">Lendo planilha do LASTRO (somente leitura) e normalizando ciclos...</span>';
+
+        const res = await pushAction('migrateFromLastro', { lastroSheetRef: ref, importConfig });
+        btn.disabled = false;
+        btn.textContent = 'Importar Histórico do LASTRO Agora';
+
+        if (res && res.ok && res.extra && res.extra.migrationReport) {
+          const r = res.extra.migrationReport;
+          const c = r.counts || {};
+          box.innerHTML =
+            '<strong style="color:var(--ok)">Migração concluída (LASTRO preservado)</strong><br>' +
+            'Origem: <span class="mono">' + escapeHtml(r.sourceName || '') + '</span><br>' +
+            'Entregas: <strong class="mono">' + (c.entregas || 0) + '</strong> · ' +
+            'Bônus: <strong class="mono">' + (c.bonus || 0) + '</strong> · ' +
+            'TBRs: <strong class="mono">' + (c.tbrs || 0) + '</strong> · ' +
+            'Notas: <strong class="mono">' + (c.notas || 0) + '</strong> · ' +
+            'Indicações: <strong class="mono">' + (c.indicacoes || 0) + '</strong>';
+          toast('Histórico do LASTRO importado com sucesso!');
+        } else {
+          const errMsg = res && res.error ? (res.error.message || res.error) : 'Verifique se atualizou o Código.gs para a v2 e publicou uma Nova Versão.';
+          box.innerHTML = '<span style="color:var(--danger)">Erro: ' + escapeHtml(String(errMsg)) + '</span>';
+        }
       });
 
       // Backup Export / Import
