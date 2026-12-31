@@ -325,6 +325,22 @@
     .badge-warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(251, 191, 36, 0.28); }
     .badge-danger { background: var(--danger-soft); color: var(--danger); border-color: rgba(248, 113, 113, 0.28); }
 
+    /* Rescue Bonus Highlight Box */
+    .rescue-bonus-box {
+      padding: 12px; border-radius: var(--radius-md);
+      background: var(--warn-soft);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .batch-bar {
+      padding: 10px 12px; border-radius: var(--radius-md);
+      background: var(--accent-soft);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap; margin-bottom: 10px;
+      font-size: 0.76rem;
+    }
+
     /* Divergence Alert Banner */
     .diff-banner {
       padding: 9px 11px; border-radius: 10px;
@@ -922,19 +938,45 @@
               </div>
 
               <div class="divider"></div>
-              <div class="card-title">Operação de Resgate (Opcional)</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <div class="card-title">Operação de Resgate (Opcional)</div>
+                <span class="dim mono" style="font-size:0.68rem" id="amz-resgate-rate-hint">Auto: Qtd × R$ 2,31 (editável)</span>
+              </div>
               <div class="grid-3">
                 <div class="field">
-                  <label for="amz-resgate-qtd">Qtd.</label>
+                  <label for="amz-resgate-qtd">Qtd. Resgate</label>
                   <input type="number" id="amz-resgate-qtd" min="0" step="1" value="0" />
                 </div>
                 <div class="field">
-                  <label for="amz-resgate-valor">Valor (R$)</label>
+                  <label for="amz-resgate-valor">Valor Pacotes (R$)</label>
                   <input type="number" id="amz-resgate-valor" min="0" step="0.01" value="0" />
                 </div>
                 <div class="field">
                   <label for="amz-resgate-origem">HUB Ofensor</label>
                   <input type="text" id="amz-resgate-origem" placeholder="Digite aqui o HUB ofensor" />
+                </div>
+              </div>
+
+              <!-- Bônus do Resgate (abre automaticamente quando Qtd. Resgate > 0) -->
+              <div id="amz-resgate-bonus-wrap" class="rescue-bonus-box hidden">
+                <input type="hidden" id="amz-resgate-bonus-id" />
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span class="card-title" style="color:var(--warn)">Bônus do Resgate</span>
+                  <span class="badge badge-warn">Vinculado ao Dia</span>
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="amz-resgate-bonus-valor">Valor do Bônus (R$)</label>
+                    <input type="number" id="amz-resgate-bonus-valor" min="0" step="0.01" placeholder="Ex: 30.00" />
+                  </div>
+                  <div class="field">
+                    <label for="amz-resgate-bonus-quem">Quem ofereceu</label>
+                    <input type="text" id="amz-resgate-bonus-quem" placeholder="Analista / Gestor / Hub" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="amz-resgate-bonus-motivo">Motivo (auto-preenchido)</label>
+                  <input type="text" id="amz-resgate-bonus-motivo" placeholder="Ex: Resgate HUB ofensor" />
                 </div>
               </div>
             </div>
@@ -944,15 +986,18 @@
               <textarea id="amz-obs" placeholder="Anotações de rota, clima ou ocorrências"></textarea>
             </div>
 
-            <div class="metric-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div>
-                <div class="label">Faturamento Bruto</div>
-                <div class="val" id="amz-preview-bruto">R$ 0,00</div>
+            <div class="metric-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div>
+                  <div class="label">Faturamento Bruto (Pacotes)</div>
+                  <div class="val" id="amz-preview-bruto">R$ 0,00</div>
+                </div>
+                <div style="text-align:right">
+                  <div class="label">Estimativa Líquida</div>
+                  <div class="val muted" id="amz-preview-liquido">R$ 0,00</div>
+                </div>
               </div>
-              <div style="text-align:right">
-                <div class="label">Estimativa Líquida</div>
-                <div class="val muted" id="amz-preview-liquido">R$ 0,00</div>
-              </div>
+              <div class="hint mono hidden" id="amz-preview-extras" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--glass-border)"></div>
             </div>
 
             <div class="btn-row">
@@ -998,6 +1043,7 @@
               <span class="muted mono" style="font-size:0.73rem" id="amz-recent-count">0 dias</span>
             </div>
             <div id="amz-recent-list" class="list-stack"></div>
+            <button type="button" id="amz-toggle-all-recent" class="btn btn-sm hidden" style="width:100%;margin-top:9px">Ver todos os dias</button>
           </div>
         </div>
       </div>
@@ -1460,7 +1506,10 @@
         <div class="glass card">
           <div class="card-header">
             <span class="card-title">Bônus & Pagamentos Parciais</span>
-            <span class="badge badge-warn mono" id="bonus-open-total">Pendente · R$ 0,00</span>
+            <div class="btn-row">
+              <span class="badge badge-warn mono" id="bonus-open-total">Pendente · R$ 0,00</span>
+              <button type="button" id="btn-new-bonus-modal" class="btn btn-sm btn-primary">+ Novo Bônus</button>
+            </div>
           </div>
           <div id="bonus-all-list" class="list-stack"></div>
         </div>
@@ -1541,8 +1590,11 @@
       <div id="rsub-tbrs" class="bento bento-home hidden">
         <div class="glass card span-5 sticky-desktop">
           <div class="card-header">
-            <span class="card-title">Registrar TBR</span>
-            <button type="button" id="tbr-toggle-cam" class="btn btn-sm btn-primary">Abrir Scanner</button>
+            <span class="card-title" id="tbr-form-title">Registrar TBR</span>
+            <div class="btn-row">
+              <button type="button" id="tbr-cancel-edit" class="btn btn-sm hidden">Cancelar</button>
+              <button type="button" id="tbr-toggle-cam" class="btn btn-sm btn-primary">Abrir Scanner</button>
+            </div>
           </div>
 
           <div id="tbr-scanner-box" class="scanner-wrap hidden">
@@ -1619,6 +1671,10 @@
               <option value="Avulsa">Devolução Avulsa (Fora do App)</option>
               <option value="Ausentes">Ausentes na Saca (Auditoria)</option>
             </select>
+          </div>
+          <div id="tbr-batch-bar" class="batch-bar hidden">
+            <span id="tbr-batch-info">0 pendentes de devolução</span>
+            <button type="button" id="tbr-batch-open-btn" class="btn btn-sm btn-ok">Dar Baixa em Lote</button>
           </div>
           <div id="tbr-list" class="list-stack"></div>
         </div>
@@ -2009,7 +2065,10 @@
           <label for="nf-obs">Observações</label>
           <input type="text" id="nf-obs" placeholder="Número da nota ou divergência" />
         </div>
-        <button type="submit" class="btn btn-primary">Salvar Conciliação</button>
+        <div class="btn-row">
+          <button type="submit" class="btn btn-primary" style="flex:1">Salvar Conciliação</button>
+          <button type="button" id="nf-clear-btn" class="btn btn-danger hidden">Limpar PDF</button>
+        </div>
       </form>
     </div>
   </div>
@@ -2025,6 +2084,7 @@
       </div>
       <form id="tbr-baixa-form" class="list-stack">
         <input type="hidden" id="tb-id" />
+        <input type="hidden" id="tb-batch-mode" value="0" />
         <div class="mono" style="font-weight:700;font-size:0.9rem" id="tb-code-label">TBR--</div>
         <p class="muted" style="font-size:0.74rem;margin:0;line-height:1.4">
           O desconto permanece vinculado à data original de recebimento; esta baixa não altera o cálculo do dia da devolução.
@@ -2236,6 +2296,9 @@
       returnToTodayAfterSave: false,
       yesterdayChecked: false,
       pendingPhotoBase64: '',
+      editingTbrExistingPhotoUrl: '',
+      showAllAmzRecent: false,
+      lastOpenedDate: '',
       scannerInstance: null,
       scannerZoom: 1
     };
@@ -2590,7 +2653,7 @@
 
     function calcDaySla(e) {
       if (!e || isFolga(e)) return null;
-      const ent = num(e.Entregues_Normal);
+      const ent = num(e.Entregues_Normal) + num(e.Resgate_Qtd);
       const pen = num(e.Tentar_Novamente) + num(e.Fora_De_Rota) + num(e.Danificados) + num(e.Ausentes);
       const total = ent + pen;
       if (total <= 0) return null;
@@ -2600,10 +2663,11 @@
     function calcWeekSla(cycleKey) {
       const days = state.entregas.filter(e => getCycleInfo(e.Data).key === cycleKey && !isFolga(e));
       const slas = days.map(calcDaySla).filter(v => v !== null);
-      if (!slas.length) return { avg: null, daysCount: 0, entregues: 0 };
+      if (!slas.length) return { avg: null, daysCount: 0, entregues: 0, ocorrencias: 0 };
       const avg = slas.reduce((a, b) => a + b, 0) / slas.length;
-      const entregues = days.reduce((s, d) => s + num(d.Entregues_Normal), 0);
-      return { avg, daysCount: slas.length, entregues };
+      const entregues = days.reduce((s, d) => s + num(d.Entregues_Normal) + num(d.Resgate_Qtd), 0);
+      const ocorrencias = days.reduce((s, d) => s + num(d.Tentar_Novamente) + num(d.Fora_De_Rota) + num(d.Danificados) + num(d.Ausentes), 0);
+      return { avg, daysCount: slas.length, entregues, ocorrencias };
     }
 
     function buildWeeklyCycles() {
@@ -2737,6 +2801,7 @@
       if (!dateStr) return false;
       const d = String(dateStr).slice(0, 10);
       const today = localISO();
+      uiState.lastOpenedDate = today;
       if (period === 'today') return d === today;
       if (period === 'week') {
         const ci = getCycleInfo(today);
@@ -2905,6 +2970,12 @@
     /* =========================================================================
        8. AMAZON HUB
     ========================================================================= */
+    function findRescueBonusForDate(dateStr) {
+      const exact = state.bonus.find(b => b.ID === 'BON_RESGATE_' + dateStr);
+      if (exact) return exact;
+      return state.bonus.find(b => String(b.Data_Ocorrencia).slice(0, 10) === dateStr && /resgate/i.test(String(b.Motivo || ''))) || null;
+    }
+
     function loadAmazonDay(dateStr) {
       uiState.selectedAmzDate = dateStr;
       $('amz-date').value = dateStr;
@@ -2920,10 +2991,20 @@
       $('amz-danificados').value = rec ? num(rec.Danificados) : 0;
       $('amz-ausentes').value = rec ? num(rec.Ausentes) : 0;
       $('amz-tbrs-ausentes').value = rec ? (rec.TBRs_Ausentes || '') : '';
-      $('amz-resgate-qtd').value = rec ? num(rec.Resgate_Qtd) : 0;
-      $('amz-resgate-valor').value = rec ? num(rec.Resgate_Valor_Bruto) : 0;
+      const rQtd = rec ? num(rec.Resgate_Qtd) : 0;
+      const tBruta = num(state.config.TARIFA_BRUTA, 2.31);
+      const rVal = rec ? num(rec.Resgate_Valor_Bruto) : 0;
+      $('amz-resgate-qtd').value = rQtd;
+      $('amz-resgate-valor').value = (rQtd > 0 && rVal === 0) ? (rQtd * tBruta).toFixed(2) : rVal;
       $('amz-resgate-origem').value = rec ? (rec.Resgate_Origem || '') : '';
       $('amz-obs').value = rec ? (rec.Observacoes || '') : '';
+
+      // Carrega bônus vinculado ao resgate deste dia (se já existir)
+      const rBon = findRescueBonusForDate(dateStr);
+      $('amz-resgate-bonus-id').value = rBon ? rBon.ID : '';
+      $('amz-resgate-bonus-valor').value = rBon ? num(rBon.Valor_Ofertado) : '';
+      $('amz-resgate-bonus-quem').value = rBon ? (rBon.Quem_Ofereceu || '') : '';
+      $('amz-resgate-bonus-motivo').value = rBon ? (rBon.Motivo || '') : '';
 
       $('amz-delete-day-btn').classList.toggle('hidden', !rec);
       toggleAmzConditionalFields();
@@ -2936,19 +3017,42 @@
       $('amz-work-fields').classList.toggle('hidden', folga);
       const aus = num($('amz-ausentes').value);
       $('amz-tbrs-ausentes-wrap').classList.toggle('hidden', aus <= 0);
+      const rQtd = num($('amz-resgate-qtd').value);
+      $('amz-resgate-bonus-wrap').classList.toggle('hidden', folga || rQtd <= 0);
+      const tBruta = num(state.config.TARIFA_BRUTA, 2.31);
+      $('amz-resgate-rate-hint').textContent = `Auto: Qtd × ${fmtBRL(tBruta)} (editável)`;
     }
 
     function updateAmzPreview() {
       const folga = $('amz-folga').checked;
       const ent = folga ? 0 : num($('amz-entregues').value);
+      const resQtd = folga ? 0 : num($('amz-resgate-qtd').value);
       const resVal = folga ? 0 : num($('amz-resgate-valor').value);
+      const resBon = (folga || resQtd <= 0) ? 0 : num($('amz-resgate-bonus-valor').value);
       const tBruta = num(state.config.TARIFA_BRUTA, 2.31);
       const tLiq = num(state.config.TARIFA_LIQUIDA, 2.15);
       const bruto = (ent * tBruta) + resVal;
       const liq = (ent * tLiq) + (resVal * (tBruta > 0 ? tLiq / tBruta : 0.93));
+      const auxSafeHut = (!folga && (ent + resQtd) > 0 && state.config.MODALIDADE_COLETA === 'Safe Hut')
+        ? num(state.config.AUXILIO_SAFE_HUT, 0) : 0;
 
       $('amz-preview-bruto').textContent = fmtBRL(bruto);
       $('amz-preview-liquido').textContent = fmtBRL(liq);
+
+      const extras = [];
+      if (resVal > 0) extras.push(`Resgate (${resQtd} pct): ${fmtBRL(resVal)}`);
+      if (resBon > 0) extras.push(`+ Bônus Resgate: ${fmtBRL(resBon)}`);
+      if (auxSafeHut > 0) extras.push(`+ Safe Hut: ${fmtBRL(auxSafeHut)}`);
+      if (resBon > 0 || auxSafeHut > 0) {
+        extras.push(`Total dia c/ extras: ${fmtBRL(bruto + resBon + auxSafeHut)}`);
+      }
+      const exEl = $('amz-preview-extras');
+      if (extras.length) {
+        exEl.textContent = extras.join(' · ');
+        exEl.classList.remove('hidden');
+      } else {
+        exEl.classList.add('hidden');
+      }
 
       const meta = num(state.config.META_PERFORMANCE, 98);
       if (folga) {
@@ -2957,15 +3061,16 @@
         $('amz-day-sla-badge').className = 'badge badge-accent';
         $('amz-day-summary').textContent = `${fmtShortBR($('amz-date').value)} · folga`;
       } else {
+        const deliveredDay = ent + resQtd;
         const pen = num($('amz-tentar').value) + num($('amz-fora').value) + num($('amz-danificados').value) + num($('amz-ausentes').value);
-        const tot = ent + pen;
+        const tot = deliveredDay + pen;
         if (tot > 0) {
-          const sla = (ent / tot) * 100;
+          const sla = (deliveredDay / tot) * 100;
           $('amz-day-sla-val').textContent = `${fmtNum(sla, 1)}%`;
           const ok = sla >= meta;
           $('amz-day-sla-badge').textContent = ok ? 'Na Meta' : 'Abaixo';
           $('amz-day-sla-badge').className = 'badge ' + (ok ? 'badge-ok' : 'badge-danger');
-          $('amz-day-summary').textContent = `${ent}/${tot} pacotes`;
+          $('amz-day-summary').textContent = `${deliveredDay}/${tot} pct` + (resQtd > 0 ? ` (${resQtd} resg.)` : '');
         } else {
           $('amz-day-sla-val').textContent = '--';
           $('amz-day-sla-badge').textContent = 'Vazio';
@@ -2980,7 +3085,7 @@
       $('amz-week-sla-badge').textContent = ci.label;
       $('amz-week-sla-badge').className = 'badge ' + (wk.avg === null ? '' : (wk.avg >= meta ? 'badge-ok' : 'badge-danger'));
       $('amz-week-summary').textContent = wk.daysCount
-        ? `${wk.daysCount}d · ${wk.entregues} pct`
+        ? `${wk.daysCount}d · ${wk.entregues} pct` + (wk.ocorrencias > 0 ? ` · ${wk.ocorrencias} ocorr.` : '')
         : 'Sem dias no ciclo';
     }
 
@@ -3014,11 +3119,16 @@
       const sorted = [...state.entregas].sort((a, b) => (a.Data < b.Data ? 1 : -1));
       $('amz-recent-count').textContent = `${sorted.length} registros`;
       const wrap = $('amz-recent-list');
+      const moreBtn = $('amz-toggle-all-recent');
       if (!sorted.length) {
         wrap.innerHTML = '<div class="empty-state">Nenhum dia lançado na Amazon Hub ainda.</div>';
+        moreBtn.classList.add('hidden');
         return;
       }
-      wrap.innerHTML = sorted.slice(0, 12).map(d => {
+      const limit = uiState.showAllAmzRecent ? sorted.length : 10;
+      moreBtn.classList.toggle('hidden', sorted.length <= 10);
+      moreBtn.textContent = uiState.showAllAmzRecent ? 'Mostrar apenas últimos 10' : `Ver todos os ${sorted.length} dias`;
+      wrap.innerHTML = sorted.slice(0, limit).map(d => {
         const folga = isFolga(d);
         const sla = calcDaySla(d);
         return `
@@ -3317,9 +3427,10 @@
               </div>
             </div>
             <div class="list-item-meta">
-              <span>Pacotes: <strong class="mono">${c.pkgs}</strong></span>
+              <span>Pacotes: <strong class="mono">${c.pkgs}</strong>${c.operatedDays > 0 ? ` (${c.operatedDays}d · ${Math.round(c.pkgs / c.operatedDays)}/dia)` : ''}</span>
               <span>Entregas: <strong class="mono">${fmtBRL(c.brutoEntregas)}</strong></span>
-              ${c.bonusGerado > 0 ? `<span>Bônus gerado: <strong class="mono">${fmtBRL(c.bonusGerado)}</strong>${c.bonusPendenteSemana > 0 ? ' <span style="color:var(--warn)">(pend.)</span>' : ''}</span>` : ''}
+              <span>Líq. est.: <strong class="mono">${fmtBRL(c.finalLiq)}</strong></span>
+              ${c.bonusGerado > 0 ? `<span>Bônus semana: <strong class="mono">${fmtBRL(c.bonusGerado)}</strong>${c.bonusPendenteSemana > 0 ? ' <span style="color:var(--warn)">(pend.)</span>' : ''}</span>` : ''}
               ${c.indVal > 0 ? `<span>Indicações: <strong class="mono">${fmtBRL(c.indVal)}</strong></span>` : ''}
               <span>SLA: <strong class="mono">${c.slaAvg !== null ? fmtNum(c.slaAvg, 1) + '%' : '--'}</strong></span>
             </div>
@@ -3383,8 +3494,11 @@
 
         let badgeTxt = 'Em Aberto';
         let badgeCls = 'badge-warn';
-        if (sem30 && p1Pago) { badgeTxt = 'Pago 1/1 · R$ 125'; badgeCls = 'badge-ok'; }
-        else if (!sem30 && p1Pago && p2Pago) { badgeTxt = 'Pago 2/2 · R$ 250'; badgeCls = 'badge-ok'; }
+        const todayIso = localISO();
+        const due30 = !sem30 && !p2Pago && ind.Data_30_Dias && String(ind.Data_30_Dias).slice(0, 10) <= todayIso;
+        if (sem30 && p1Pago) { badgeTxt = 'Tudo Pago 1/1 · R$ 125'; badgeCls = 'badge-ok'; }
+        else if (!sem30 && p1Pago && p2Pago) { badgeTxt = 'Tudo Pago 2/2 · R$ 250'; badgeCls = 'badge-ok'; }
+        else if (due30) { badgeTxt = '30d completos · cobrar 2ª'; badgeCls = 'badge-warn'; }
         else if (p1Pago) { badgeTxt = '1/2 · R$ 125'; badgeCls = 'badge-accent'; }
 
         return `
@@ -3435,6 +3549,7 @@
           }
         });
         const filtered = ausentesRows.filter(r => !q || r.code.toLowerCase().includes(q) || String(r.data).includes(q));
+        $('tbr-batch-bar').classList.add('hidden');
         $('tbr-count-label').textContent = `${filtered.length} ausentes`;
         wrap.innerHTML = filtered.length ? filtered.sort((a, b) => (a.data < b.data ? 1 : -1)).map(r => `
           <div class="list-item">
@@ -3469,6 +3584,15 @@
       rows.sort((a, b) => (a.Data_Recebimento < b.Data_Recebimento ? 1 : -1));
       $('tbr-count-label').textContent = `${rows.length} itens`;
 
+      const pendingTbrs = state.tbrs.filter(t => t.Status_Devolucao !== 'Devolvido');
+      const batchBar = $('tbr-batch-bar');
+      if (pendingTbrs.length >= 2) {
+        batchBar.classList.remove('hidden');
+        $('tbr-batch-info').textContent = `${pendingTbrs.length} TBRs pendentes de devolução`;
+      } else {
+        batchBar.classList.add('hidden');
+      }
+
       wrap.innerHTML = rows.length ? rows.map(t => {
         const isDev = t.Status_Devolucao === 'Devolvido';
         const isAvulsa = String(t.Motivo).includes('Avulsa');
@@ -3490,8 +3614,10 @@
             ${t.Observacoes ? `<div class="muted" style="font-size:0.73rem">${escapeHtml(t.Observacoes)}</div>` : ''}
             <div class="btn-row">
               <button type="button" class="btn btn-sm ${isDev ? '' : 'btn-ok'}" onclick="window.velvvoOpenTbrBaixa('${escapeHtml(t.ID)}')">
-                ${isDev ? 'Editar Baixa / Placa' : 'Dar Baixa c/ Motorista'}
+                ${isDev ? 'Baixa / Placa' : 'Dar Baixa'}
               </button>
+              <button type="button" class="btn btn-sm" onclick="window.velvvoEditTbr('${escapeHtml(t.ID)}')">Editar</button>
+              <button type="button" class="btn btn-sm" onclick="window.velvvoShareTbr('${escapeHtml(t.ID)}')">WhatsApp</button>
               <button type="button" class="btn btn-sm btn-danger" onclick="window.velvvoDeleteTbr('${escapeHtml(t.ID)}')">Excluir</button>
             </div>
           </div>
@@ -3817,6 +3943,7 @@
       $('be-pago').value = num(b.Valor_Pago);
       $('be-status').value = b.Status || 'Pendente';
       $('be-obs').value = b.Observacoes || '';
+      $('be-delete-btn').classList.remove('hidden');
       $('bonus-modal').classList.remove('hidden');
     };
 
@@ -3858,6 +3985,7 @@
       $('nf-bruto').value = c.nota && c.nota.Valor_Bruto !== '' ? c.nota.Valor_Bruto : c.calcBruto.toFixed(2);
       $('nf-liq').value = c.nota && c.nota.Valor_Liquido !== '' ? c.nota.Valor_Liquido : c.calcLiq.toFixed(2);
       $('nf-obs').value = c.nota ? (c.nota.Observacoes || '') : '';
+      $('nf-clear-btn').classList.toggle('hidden', !c.hasOfficial);
       $('nota-modal').classList.remove('hidden');
     };
 
@@ -3888,10 +4016,50 @@
       toast('Indicação removida.');
     };
 
+    window.velvvoEditTbr = (id) => {
+      const t = state.tbrs.find(x => x.ID === id);
+      if (!t) return;
+      $('tbr-id').value = t.ID;
+      $('tbr-code').value = t.TBR || '';
+      $('tbr-data-rec').value = String(t.Data_Recebimento || '').slice(0, 10) || localISO();
+      $('tbr-motivo').value = t.Motivo || 'Fora de Rota';
+      $('tbr-obs').value = t.Observacoes || '';
+      uiState.editingTbrExistingPhotoUrl = t.Foto_Drive_URL || '';
+      uiState.pendingPhotoBase64 = '';
+      $('tbr-photo-preview-wrap').classList.add('hidden');
+      $('tbr-form-title').textContent = 'Editar TBR';
+      $('tbr-cancel-edit').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.velvvoShareTbr = async (id) => {
+      const t = state.tbrs.find(x => x.ID === id);
+      if (!t) return;
+      const plate = fmtPlate(t.Placa_Motorista);
+      const lines = [
+        `*TBR:* ${t.TBR}`,
+        `*Motivo:* ${t.Motivo}`,
+        `*Recebido em:* ${fmtDateBR(t.Data_Recebimento)}`,
+        `*Status:* ${t.Status_Devolucao || 'Pendente'}`
+      ];
+      if (t.Status_Devolucao === 'Devolvido') {
+        lines.push(`*Devolvido em:* ${fmtDateBR(t.Data_Devolucao)} · ${t.Motorista_Recebedor}${plate ? ' (' + plate + ')' : ''}`);
+      }
+      if (t.Observacoes) lines.push(`*Obs:* ${t.Observacoes}`);
+      if (t.Foto_Drive_URL) lines.push(`*Foto:* ${t.Foto_Drive_URL}`);
+      const text = lines.join('\n');
+
+      if (navigator.share) {
+        try { await navigator.share({ title: `TBR ${t.TBR}`, text }); return; } catch (_) {}
+      }
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    };
+
     window.velvvoOpenTbrBaixa = (id) => {
       const t = state.tbrs.find(x => x.ID === id);
       if (!t) return;
       refreshDriversDatalist();
+      $('tb-batch-mode').value = '0';
       $('tb-id').value = t.ID;
       $('tb-code-label').textContent = `${t.TBR} · Recebido em ${fmtDateBR(t.Data_Recebimento)}`;
       $('tb-data-dev').value = t.Data_Devolucao ? String(t.Data_Devolucao).slice(0, 10) : localISO();
@@ -4169,7 +4337,33 @@
       // Amazon Form
       $('amz-date').addEventListener('change', (e) => loadAmazonDay(e.target.value));
       $('amz-folga').addEventListener('change', () => { toggleAmzConditionalFields(); updateAmzPreview(); });
-      ['amz-entregues', 'amz-tentar', 'amz-fora', 'amz-danificados', 'amz-ausentes', 'amz-resgate-qtd', 'amz-resgate-valor'].forEach(id => {
+      $('amz-toggle-all-recent').addEventListener('click', () => {
+        uiState.showAllAmzRecent = !uiState.showAllAmzRecent;
+        renderAmzRecent();
+      });
+
+      // Cálculo automático do valor dos pacotes de Resgate + abertura automática do Bônus do Resgate
+      $('amz-resgate-qtd').addEventListener('input', () => {
+        const qtd = num($('amz-resgate-qtd').value);
+        const tBruta = num(state.config.TARIFA_BRUTA, 2.31);
+        $('amz-resgate-valor').value = qtd > 0 ? (qtd * tBruta).toFixed(2) : '0';
+        if (qtd > 0 && !$('amz-resgate-bonus-motivo').value.trim()) {
+          const orig = $('amz-resgate-origem').value.trim();
+          $('amz-resgate-bonus-motivo').value = orig ? `Resgate ${orig}` : 'Resgate';
+        }
+        toggleAmzConditionalFields();
+        updateAmzPreview();
+      });
+
+      $('amz-resgate-origem').addEventListener('input', () => {
+        const orig = $('amz-resgate-origem').value.trim();
+        const curMot = $('amz-resgate-bonus-motivo').value.trim();
+        if (!curMot || /^Resgate(\s+.*)?$/i.test(curMot)) {
+          $('amz-resgate-bonus-motivo').value = orig ? `Resgate ${orig}` : 'Resgate';
+        }
+      });
+
+      ['amz-entregues', 'amz-tentar', 'amz-fora', 'amz-danificados', 'amz-ausentes', 'amz-resgate-valor', 'amz-resgate-bonus-valor'].forEach(id => {
         $(id).addEventListener('input', () => { toggleAmzConditionalFields(); updateAmzPreview(); });
       });
 
@@ -4178,11 +4372,44 @@
         const dataStr = $('amz-date').value;
         const folga = $('amz-folga').checked;
         const ent = folga ? 0 : num($('amz-entregues').value);
-        const resVal = folga ? 0 : num($('amz-resgate-valor').value);
+        const resQtd = folga ? 0 : num($('amz-resgate-qtd').value);
+        const resOrigem = folga ? '' : $('amz-resgate-origem').value.trim();
         const tBruta = num(state.config.TARIFA_BRUTA, 2.31);
         const tLiq = num(state.config.TARIFA_LIQUIDA, 2.15);
+        let resVal = folga ? 0 : num($('amz-resgate-valor').value);
+        if (!folga && resQtd > 0 && resVal === 0) resVal = Number((resQtd * tBruta).toFixed(2));
         const bruto = Number(((ent * tBruta) + resVal).toFixed(2));
         const liq = Number(((ent * tLiq) + (resVal * (tBruta > 0 ? tLiq / tBruta : 0.93))).toFixed(2));
+
+        // Prepara bônus do resgate (se preenchido)
+        const resBonVal = (!folga && resQtd > 0) ? num($('amz-resgate-bonus-valor').value) : 0;
+        let resBonObj = null;
+        if (resBonVal > 0) {
+          const existingId = $('amz-resgate-bonus-id').value.trim();
+          const prevBon = existingId ? state.bonus.find(b => b.ID === existingId) : null;
+          const bonId = existingId || ('BON_RESGATE_' + dataStr);
+          const quem = $('amz-resgate-bonus-quem').value.trim() || resOrigem || 'Resgate Amazon';
+          const motivo = $('amz-resgate-bonus-motivo').value.trim() || (resOrigem ? `Resgate ${resOrigem}` : 'Resgate');
+          resBonObj = {
+            ID: bonId,
+            Data_Ocorrencia: dataStr,
+            Semana_Ocorrencia: getCycleInfo(dataStr).key,
+            Quem_Ofereceu: quem,
+            Motivo: motivo,
+            Valor_Ofertado: resBonVal,
+            Valor_Pago: prevBon ? num(prevBon.Valor_Pago) : 0,
+            Status: prevBon ? (prevBon.Status || 'Pendente') : 'Pendente',
+            Data_Nota_Pagamento: prevBon ? (prevBon.Data_Nota_Pagamento || '') : '',
+            Observacoes: prevBon ? (prevBon.Observacoes || '') : `Resgate ${resQtd} pct`
+          };
+        }
+
+        // Consolida bônus do dia para refletir também nas colunas de resumo de Entregas_Diarias
+        const dayBonuses = state.bonus.filter(b => String(b.Data_Ocorrencia).slice(0, 10) === dataStr && (!resBonObj || b.ID !== resBonObj.ID));
+        if (resBonObj) dayBonuses.push(resBonObj);
+        const totBonOf = dayBonuses.reduce((s, b) => s + num(b.Valor_Ofertado), 0);
+        const totBonPg = dayBonuses.reduce((s, b) => s + num(b.Valor_Pago), 0);
+        const bonStatus = totBonOf === 0 ? '' : (totBonPg >= totBonOf ? 'Pago' : (totBonPg > 0 ? 'Parcial' : 'Pendente'));
 
         const payload = {
           Data: dataStr,
@@ -4191,11 +4418,14 @@
           Tentar_Novamente: folga ? 0 : num($('amz-tentar').value),
           Fora_De_Rota: folga ? 0 : num($('amz-fora').value),
           Danificados: folga ? 0 : num($('amz-danificados').value),
-          Resgate_Qtd: folga ? 0 : num($('amz-resgate-qtd').value),
-          Resgate_Origem: folga ? '' : $('amz-resgate-origem').value.trim(),
+          Resgate_Qtd: resQtd,
+          Resgate_Origem: resOrigem,
           Resgate_Valor_Bruto: resVal,
-          Bonus_Ofertado: 0, Bonus_Pago: 0, Bonus_Status: '',
-          Valor_Bruto_Dia: bruto, Valor_Liquido_Dia: liq,
+          Bonus_Ofertado: totBonOf,
+          Bonus_Pago: totBonPg,
+          Bonus_Status: bonStatus,
+          Valor_Bruto_Dia: bruto,
+          Valor_Liquido_Dia: liq,
           Folga: folga ? 'SIM' : 'NAO',
           Observacoes: $('amz-obs').value.trim(),
           Ausentes: folga ? 0 : num($('amz-ausentes').value),
@@ -4207,7 +4437,18 @@
           if (idx >= 0) state.entregas[idx] = payload;
           else state.entregas.push(payload);
         });
-        toast(`Dia ${fmtDateBR(dataStr)} salvo.`);
+
+        if (resBonObj) {
+          await pushAction('saveBonus', resBonObj, () => {
+            const bi = state.bonus.findIndex(x => x.ID === resBonObj.ID);
+            if (bi >= 0) state.bonus[bi] = resBonObj;
+            else state.bonus.push(resBonObj);
+          });
+          toast(`Dia ${fmtDateBR(dataStr)} salvo com bônus de resgate (${fmtBRL(resBonVal)}).`);
+        } else {
+          toast(`Dia ${fmtDateBR(dataStr)} salvo.`);
+        }
+
         if (uiState.returnToTodayAfterSave) {
           uiState.returnToTodayAfterSave = false;
           loadAmazonDay(localISO());
@@ -4270,11 +4511,23 @@
         toast('Bônus adicionado à semana de ocorrência.');
       });
 
-      // Bonus Edit Modal
+      // Botão "+ Novo Bônus" na aba Recebíveis > Bônus
+      $('btn-new-bonus-modal').addEventListener('click', () => {
+        $('bonus-edit-form').reset();
+        $('be-id').value = '';
+        $('be-data-oc').value = localISO();
+        $('be-status').value = 'Pendente';
+        $('be-pago').value = '0';
+        $('be-delete-btn').classList.add('hidden');
+        $('bonus-modal').classList.remove('hidden');
+      });
+
+      // Bonus Edit Modal (Edição ou Criação)
       $('close-bonus-modal').addEventListener('click', () => $('bonus-modal').classList.add('hidden'));
       $('bonus-edit-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const id = $('be-id').value;
+        const isNew = !$('be-id').value;
+        const id = $('be-id').value || genId('BON');
         const dOc = $('be-data-oc').value;
         const ofertado = num($('be-ofertado').value);
         const pago = num($('be-pago').value);
@@ -4297,6 +4550,7 @@
         await pushAction('saveBonus', obj, () => {
           const i = state.bonus.findIndex(x => x.ID === id);
           if (i >= 0) state.bonus[i] = obj;
+          else state.bonus.push(obj);
         });
         $('bonus-modal').classList.add('hidden');
         toast('Bônus atualizado.');
@@ -4313,6 +4567,29 @@
 
       // Nota Modal
       $('close-nota-modal').addEventListener('click', () => $('nota-modal').classList.add('hidden'));
+      $('nf-clear-btn').addEventListener('click', async () => {
+        const periodo = $('nf-periodo').value;
+        if (!confirm('Limpar os valores do PDF oficial deste ciclo e voltar ao cálculo automático?')) return;
+        const c = buildWeeklyCycles().find(x => x.ci.key === periodo);
+        const obj = {
+          ID_Nota: $('nf-id').value,
+          Tipo: 'Semanal',
+          Periodo_Servico: periodo,
+          Data_Emissao: '',
+          Pacotes_Anotados: c ? c.pkgs : 0,
+          Pacotes_Nota_Amazon: '',
+          Valor_Bruto: '',
+          Valor_Liquido: '',
+          Status: $('nf-status').value,
+          Observacoes: ''
+        };
+        await pushAction('saveNota', obj, () => {
+          const idx = state.notas.findIndex(n => n.Periodo_Servico === periodo || n.ID_Nota === obj.ID_Nota);
+          if (idx >= 0) state.notas[idx] = obj;
+        });
+        $('nota-modal').classList.add('hidden');
+        toast('Conciliação PDF removida; ciclo voltou ao valor automático.');
+      });
       $('nota-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const periodo = $('nf-periodo').value;
@@ -4387,32 +4664,66 @@
       $('tbr-search').addEventListener('input', renderTbrList);
       $('tbr-filter').addEventListener('change', renderTbrList);
 
+      $('tbr-cancel-edit').addEventListener('click', () => {
+        $('tbr-form').reset();
+        $('tbr-id').value = '';
+        $('tbr-data-rec').value = localISO();
+        uiState.pendingPhotoBase64 = '';
+        uiState.editingTbrExistingPhotoUrl = '';
+        $('tbr-photo-preview-wrap').classList.add('hidden');
+        $('tbr-form-title').textContent = 'Registrar TBR';
+        $('tbr-cancel-edit').classList.add('hidden');
+      });
+
+      $('tbr-batch-open-btn').addEventListener('click', () => {
+        const pending = state.tbrs.filter(t => t.Status_Devolucao !== 'Devolvido');
+        if (!pending.length) return;
+        refreshDriversDatalist();
+        $('tb-batch-mode').value = '1';
+        $('tb-id').value = '';
+        $('tb-code-label').textContent = `Baixa em lote · ${pending.length} TBRs pendentes`;
+        $('tb-data-dev').value = localISO();
+        $('tb-motorista').value = '';
+        $('tb-placa').value = '';
+        $('tb-placa-hint').textContent = '';
+        $('tbr-baixa-modal').classList.remove('hidden');
+      });
+
       $('tbr-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const editId = $('tbr-id').value.trim();
+        const prev = editId ? state.tbrs.find(x => x.ID === editId) : null;
         const rawCode = $('tbr-code').value.trim().toUpperCase();
         const code = extractValidTbr(rawCode) || rawCode;
         const dRec = $('tbr-data-rec').value || localISO();
         const obj = {
-          ID: $('tbr-id').value || genId('TBR'),
+          ID: editId || genId('TBR'),
           Mes_Ref: dRec.slice(0, 7),
           Semana_Ciclo: getCycleInfo(dRec).key,
           Data_Recebimento: dRec,
           TBR: code,
           Motivo: $('tbr-motivo').value,
-          Status_Devolucao: 'Pendente',
-          Data_Devolucao: '',
-          Motorista_Recebedor: '',
-          Placa_Motorista: '',
-          Foto_Drive_URL: '',
+          Status_Devolucao: prev ? (prev.Status_Devolucao || 'Pendente') : 'Pendente',
+          Data_Devolucao: prev ? (prev.Data_Devolucao || '') : '',
+          Motorista_Recebedor: prev ? (prev.Motorista_Recebedor || '') : '',
+          Placa_Motorista: prev ? (prev.Placa_Motorista || '') : '',
+          Foto_Drive_URL: prev ? (prev.Foto_Drive_URL || uiState.editingTbrExistingPhotoUrl || '') : '',
           Observacoes: $('tbr-obs').value.trim()
         };
         const payload = Object.assign({}, obj);
         if (uiState.pendingPhotoBase64) payload.Foto_Base64 = uiState.pendingPhotoBase64;
 
-        await pushAction('saveTBR', payload, () => state.tbrs.push(obj));
-        e.target.reset(); $('tbr-data-rec').value = localISO();
-        uiState.pendingPhotoBase64 = ''; $('tbr-photo-preview-wrap').classList.add('hidden');
-        toast(`TBR ${code} registrado.`);
+        await pushAction('saveTBR', payload, () => {
+          const i = state.tbrs.findIndex(x => x.ID === obj.ID);
+          if (i >= 0) state.tbrs[i] = obj;
+          else state.tbrs.push(obj);
+        });
+        e.target.reset(); $('tbr-id').value = ''; $('tbr-data-rec').value = localISO();
+        uiState.pendingPhotoBase64 = ''; uiState.editingTbrExistingPhotoUrl = '';
+        $('tbr-photo-preview-wrap').classList.add('hidden');
+        $('tbr-form-title').textContent = 'Registrar TBR';
+        $('tbr-cancel-edit').classList.add('hidden');
+        toast(editId ? `TBR ${code} atualizado.` : `TBR ${code} registrado.`);
       });
 
       // Auto-preenchimento da Placa ao digitar/escolher motorista já conhecido
@@ -4438,14 +4749,37 @@
       $('close-tbr-baixa').addEventListener('click', () => $('tbr-baixa-modal').classList.add('hidden'));
       $('tbr-baixa-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const isBatch = $('tb-batch-mode').value === '1';
+        const dDev = $('tb-data-dev').value;
+        const motorista = $('tb-motorista').value.trim();
+        const plate = fmtPlate($('tb-placa').value);
+
+        if (isBatch) {
+          const pending = state.tbrs.filter(x => x.Status_Devolucao !== 'Devolvido');
+          $('tbr-baixa-modal').classList.add('hidden');
+          for (const t of pending) {
+            const updated = Object.assign({}, t, {
+              Status_Devolucao: 'Devolvido',
+              Data_Devolucao: dDev,
+              Motorista_Recebedor: motorista,
+              Placa_Motorista: plate
+            });
+            await pushAction('saveTBR', updated, () => {
+              const i = state.tbrs.findIndex(x => x.ID === t.ID);
+              if (i >= 0) state.tbrs[i] = updated;
+            });
+          }
+          toast(`Baixa em lote concluída (${pending.length} TBRs · ${motorista}${plate ? ' · ' + plate : ''}).`);
+          return;
+        }
+
         const id = $('tb-id').value;
         const t = state.tbrs.find(x => x.ID === id);
         if (!t) return;
-        const plate = fmtPlate($('tb-placa').value);
         const updated = Object.assign({}, t, {
           Status_Devolucao: 'Devolvido',
-          Data_Devolucao: $('tb-data-dev').value,
-          Motorista_Recebedor: $('tb-motorista').value.trim(),
+          Data_Devolucao: dDev,
+          Motorista_Recebedor: motorista,
           Placa_Motorista: plate
         });
         await pushAction('saveTBR', updated, () => {
@@ -4585,8 +4919,22 @@
         toast('Despesa lançada.');
       });
 
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && getEndpoint()) syncFromCloud(true);
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState !== 'visible') return;
+        const nowToday = localISO();
+        const rolledOver = uiState.lastOpenedDate && nowToday !== uiState.lastOpenedDate;
+        if (getEndpoint()) await syncFromCloud(true);
+        if (rolledOver) {
+          uiState.lastOpenedDate = nowToday;
+          uiState.yesterdayChecked = false;
+          $('turno-data').value = nowToday;
+          $('ev-data').value = nowToday;
+          $('fuel-data').value = nowToday;
+          $('custo-data').value = nowToday;
+          $('tbr-data-rec').value = nowToday;
+          loadAmazonDay(nowToday);
+          checkYesterdayAlert();
+        }
       });
     }
 
