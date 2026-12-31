@@ -113,7 +113,7 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; min-height: 100%;
-      overflow-x: hidden;
+      overflow-x: clip;
       font-family: var(--font-ui);
       color: var(--text-1);
       background-color: var(--bg-0);
@@ -341,14 +341,46 @@
       font-size: 0.76rem;
     }
 
-    /* Divergence Alert Banner */
-    .diff-banner {
-      padding: 9px 11px; border-radius: 10px;
-      background: var(--warn-soft);
-      border: 1px solid rgba(251, 191, 36, 0.30);
-      color: var(--warn);
-      font-size: 0.74rem; line-height: 1.45;
-      display: flex; align-items: flex-start; gap: 8px;
+    /* Weekly Cycle 3-way Breakdown (Nota de Pacotes · Nota de Bônus · Viagens) */
+    .cycle-breakdown {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      margin: 2px 0;
+    }
+    .cycle-cell {
+      min-width: 0;
+      padding: 8px 9px;
+      border-radius: 10px;
+      background: var(--surface-input);
+      border: 1px solid var(--glass-border);
+    }
+    .cycle-cell .clabel {
+      font-size: 0.62rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cycle-cell .cval {
+      font-family: var(--font-mono);
+      font-size: clamp(0.8rem, 3.2vw, 0.94rem);
+      font-weight: 700;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cycle-cell .csub {
+      font-size: 0.66rem;
+      color: var(--text-2);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Progress & Digital Gauges */
@@ -2063,7 +2095,7 @@
         </div>
         <div class="field">
           <label for="nf-obs">Observações</label>
-          <input type="text" id="nf-obs" placeholder="Número da nota ou divergência" />
+          <input type="text" id="nf-obs" placeholder="Número da nota ou observação" />
         </div>
         <div class="btn-row">
           <button type="submit" class="btn btn-primary" style="flex:1">Salvar Conciliação</button>
@@ -2645,7 +2677,7 @@
     }
 
     /* =========================================================================
-       5. REGRAS AMAZON HUB (COMPETÊNCIA SEMANAL POR OCORRÊNCIA + DIVERGÊNCIAS)
+       5. REGRAS AMAZON HUB (CICLOS SEMANAIS: PACOTES + BÔNUS + VIAGENS)
     ========================================================================= */
     function isFolga(e) {
       return e && (e.Folga === true || String(e.Folga).toUpperCase() === 'SIM' || String(e.Folga) === 'true');
@@ -2675,7 +2707,8 @@
       const allDates = [
         ...state.entregas.map(e => String(e.Data || '').slice(0, 10)),
         ...state.bonus.map(b => String(b.Data_Ocorrencia || b.Data_Nota_Pagamento || '').slice(0, 10)),
-        ...state.indicacoes.map(i => String(i.Data_Nota_1 || i.Data_Nota_2 || i.Data_Inicio || '').slice(0, 10))
+        ...state.indicacoes.map(i => String(i.Data_Nota_1 || i.Data_Nota_2 || i.Data_Inicio || '').slice(0, 10)),
+        ...state.turnos.map(t => String(t.Data || '').slice(0, 10))
       ].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
 
       const earliest = allDates.length ? allDates.sort()[0] : todayStr;
@@ -2699,16 +2732,16 @@
         const dayEntries = state.entregas.filter(e => getCycleInfo(e.Data).key === ci.key);
         const operatedDays = dayEntries.filter(e => !isFolga(e) && (num(e.Entregues_Normal) > 0 || num(e.Resgate_Qtd) > 0)).length;
         const pkgs = dayEntries.reduce((s, d) => s + num(d.Entregues_Normal) + num(d.Resgate_Qtd), 0);
-        const brutoEntregas = dayEntries.reduce((s, d) => s + num(d.Valor_Bruto_Dia), 0) + (operatedDays * auxSafeHut);
-        const liqEntregas = dayEntries.reduce((s, d) => s + num(d.Valor_Liquido_Dia), 0) + (operatedDays * auxSafeHut);
+        const brutoEntregas = Number((dayEntries.reduce((s, d) => s + num(d.Valor_Bruto_Dia), 0) + (operatedDays * auxSafeHut)).toFixed(2));
+        const liqEntregas = Number((dayEntries.reduce((s, d) => s + num(d.Valor_Liquido_Dia), 0) + (operatedDays * auxSafeHut)).toFixed(2));
 
-        // REGRA CORRIGIDA: Bônus soma na semana em que foi GERADO (Data_Ocorrencia)
+        // Bônus gerado nesta semana (Data_Ocorrencia)
         const bonusInCycle = state.bonus.filter(b => b.Data_Ocorrencia && getCycleInfo(b.Data_Ocorrencia).key === ci.key);
-        const bonusGerado = bonusInCycle.reduce((s, b) => s + num(b.Valor_Ofertado), 0);
+        const bonusGerado = Number(bonusInCycle.reduce((s, b) => s + num(b.Valor_Ofertado), 0).toFixed(2));
         const bonusPagoSemana = bonusInCycle.reduce((s, b) => s + (b.Status === 'Pago' ? (num(b.Valor_Pago) || num(b.Valor_Ofertado)) : num(b.Valor_Pago)), 0);
-        const bonusPendenteSemana = Math.max(0, bonusGerado - bonusPagoSemana);
+        const bonusPendenteSemana = Math.max(0, Number((bonusGerado - bonusPagoSemana).toFixed(2)));
 
-        // Indicações: somam no ciclo da data da nota (ou da ativação/30d quando não faturado ainda)
+        // Indicações vinculadas a esta semana
         let indVal = 0;
         state.indicacoes.forEach(ind => {
           if (ind.Data_Nota_1 && getCycleInfo(ind.Data_Nota_1).key === ci.key) indVal += 125;
@@ -2716,27 +2749,31 @@
           if (!sem30 && ind.Data_Nota_2 && getCycleInfo(ind.Data_Nota_2).key === ci.key) indVal += 125;
         });
 
-        const calcBruto = Number((brutoEntregas + bonusGerado + indVal).toFixed(2));
-        const calcLiq = Number((liqEntregas + bonusGerado + indVal).toFixed(2));
+        // Viagens (Uber / 99 / Particular) realizadas nesta semana
+        const turnosInCycle = state.turnos.filter(t => t.Data && getCycleInfo(t.Data).key === ci.key);
+        const viagensVal = Number(turnosInCycle.reduce((s, t) => s + num(t.Liquido_Turno), 0).toFixed(2));
+        const viagensQtd = turnosInCycle.reduce((s, t) => s + num(t.Viagens), 0);
+        const viagensKm = Number(turnosInCycle.reduce((s, t) => s + num(t.KM_Rodado), 0).toFixed(1));
 
         const nota = state.notas.find(n => n.Periodo_Servico === ci.key || n.ID_Nota === 'NOTA_' + ci.key);
         const hasOfficial = Boolean(nota && (num(nota.Valor_Bruto) > 0 || num(nota.Pacotes_Nota_Amazon) > 0));
         const pdfBruto = hasOfficial && num(nota.Valor_Bruto) > 0 ? num(nota.Valor_Bruto) : 0;
         const pdfPkgs = hasOfficial && num(nota.Pacotes_Nota_Amazon) > 0 ? num(nota.Pacotes_Nota_Amazon) : 0;
-        const finalBruto = pdfBruto > 0 ? pdfBruto : calcBruto;
-        const finalLiq = hasOfficial && num(nota.Valor_Liquido) > 0 ? num(nota.Valor_Liquido) : calcLiq;
+
+        // Nota de Pacotes usa PDF oficial se conciliado, senão o cálculo das entregas
+        const notaPacotesBruto = pdfBruto > 0 ? pdfBruto : brutoEntregas;
+        const notaPacotesLiq = hasOfficial && num(nota.Valor_Liquido) > 0 ? num(nota.Valor_Liquido) : liqEntregas;
+        const totalSemana = Number((notaPacotesBruto + bonusGerado + indVal + viagensVal).toFixed(2));
         const status = nota && nota.Status ? nota.Status : 'A Receber';
         const slaInfo = calcWeekSla(ci.key);
 
-        // Sinalização de divergência (PDF Conciliado vs. Total Gerado na Semana)
-        const diffValor = pdfBruto > 0 ? Number((pdfBruto - calcBruto).toFixed(2)) : 0;
-        const diffPkgs = pdfPkgs > 0 ? (pdfPkgs - pkgs) : 0;
-        const hasDivergence = hasOfficial && (Math.abs(diffValor) >= 0.05 || diffPkgs !== 0);
-
         return {
-          ci, pkgs, operatedDays, brutoEntregas, bonusGerado, bonusPendenteSemana, indVal,
-          calcBruto, calcLiq, finalBruto, finalLiq, pdfBruto, pdfPkgs,
-          status, nota, hasOfficial, hasDivergence, diffValor, diffPkgs, slaAvg: slaInfo.avg
+          ci, pkgs: pdfPkgs > 0 ? pdfPkgs : pkgs, pkgsAnotados: pkgs, operatedDays,
+          brutoEntregas, liqEntregas, notaPacotesBruto, notaPacotesLiq,
+          bonusGerado, bonusPendenteSemana, indVal,
+          viagensVal, viagensQtd, viagensKm,
+          totalSemana, pdfBruto, pdfPkgs,
+          status, nota, hasOfficial, slaAvg: slaInfo.avg
         };
       });
     }
@@ -3392,26 +3429,21 @@
        11. RECEBÍVEIS, BÔNUS, INDICAÇÕES & AUDITORIA TBR
     ========================================================================= */
     function renderRecebiveis() {
-      // 1) Ciclos Semanais (com competência real de bônus + alerta de divergência PDF)
+      // 1) Ciclos Semanais (Nota de Pacotes + Nota de Bônus + Viagens Apps)
       const cycles = buildWeeklyCycles();
       const totalOpen = calcTotalReceivableAmazon();
       $('rec-total-open').textContent = `A Receber · ${fmtBRL(totalOpen)}`;
 
       $('ciclos-list').innerHTML = cycles.map(c => {
-        const diffSign = c.diffValor > 0 ? '+' : '';
-        const diffParts = [];
-        if (Math.abs(c.diffValor) >= 0.05) {
-          diffParts.push(`PDF ${fmtBRL(c.pdfBruto)} vs. Gerado ${fmtBRL(c.calcBruto)} (${diffSign}${fmtBRL(c.diffValor)})`);
-        }
-        if (c.diffPkgs !== 0) {
-          diffParts.push(`Pacotes PDF ${c.pdfPkgs} vs. Anotado ${c.pkgs}`);
-        }
-        const divBanner = c.hasDivergence ? `
-          <div class="diff-banner">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <div><strong>Divergência no ciclo:</strong> ${diffParts.join(' · ')}${c.bonusGerado > 0 ? ' (bônus desta semana pode cair na nota de terça seguinte)' : ''}</div>
-          </div>
-        ` : '';
+        const bonusSub = c.bonusGerado > 0
+          ? (c.bonusPendenteSemana > 0 ? 'Pendente' : 'Pago')
+          : 'Sem bônus';
+        const viagensSub = c.viagensQtd > 0
+          ? `${c.viagensQtd} vgs · ${fmtNum(c.viagensKm, 0)} km`
+          : 'Sem viagens';
+        const pctSub = c.pkgs > 0
+          ? `${c.pkgs} pct${c.operatedDays > 0 ? ` · ${Math.round(c.pkgs / c.operatedDays)}/d` : ''}`
+          : 'Sem pacotes';
 
         return `
           <div class="list-item">
@@ -3419,22 +3451,38 @@
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
                 <span class="mono" style="font-weight:700">${c.ci.label}</span>
                 ${c.hasOfficial ? '<span class="badge badge-accent">PDF</span>' : ''}
-                ${c.hasDivergence ? '<span class="badge badge-warn">Divergência</span>' : ''}
               </div>
               <div style="text-align:right;flex-shrink:0">
-                <div class="mono" style="font-weight:700">${fmtBRL(c.calcBruto)}</div>
+                <div class="mono" style="font-weight:700">${fmtBRL(c.totalSemana)}</div>
                 <span class="badge ${c.status === 'Pago' ? 'badge-ok' : 'badge-warn'}">${escapeHtml(c.status)}</span>
               </div>
             </div>
+
+            <div class="cycle-breakdown">
+              <div class="cycle-cell">
+                <div class="clabel">Nota Pacotes</div>
+                <div class="cval">${fmtBRL(c.notaPacotesBruto)}</div>
+                <div class="csub">${pctSub}</div>
+              </div>
+              <div class="cycle-cell">
+                <div class="clabel">Nota Bônus</div>
+                <div class="cval" style="color:${c.bonusGerado > 0 ? 'var(--warn)' : 'var(--text-2)'}">${fmtBRL(c.bonusGerado)}</div>
+                <div class="csub">${bonusSub}</div>
+              </div>
+              <div class="cycle-cell">
+                <div class="clabel">Viagens Apps</div>
+                <div class="cval" style="color:${c.viagensVal > 0 ? 'var(--ok)' : 'var(--text-2)'}">${fmtBRL(c.viagensVal)}</div>
+                <div class="csub">${viagensSub}</div>
+              </div>
+            </div>
+
             <div class="list-item-meta">
-              <span>Pacotes: <strong class="mono">${c.pkgs}</strong>${c.operatedDays > 0 ? ` (${c.operatedDays}d · ${Math.round(c.pkgs / c.operatedDays)}/dia)` : ''}</span>
-              <span>Entregas: <strong class="mono">${fmtBRL(c.brutoEntregas)}</strong></span>
-              <span>Líq. est.: <strong class="mono">${fmtBRL(c.finalLiq)}</strong></span>
-              ${c.bonusGerado > 0 ? `<span>Bônus semana: <strong class="mono">${fmtBRL(c.bonusGerado)}</strong>${c.bonusPendenteSemana > 0 ? ' <span style="color:var(--warn)">(pend.)</span>' : ''}</span>` : ''}
+              <span>Líq. pacotes: <strong class="mono">${fmtBRL(c.notaPacotesLiq)}</strong></span>
+              ${c.operatedDays > 0 ? `<span>Operados: <strong class="mono">${c.operatedDays}d</strong></span>` : ''}
               ${c.indVal > 0 ? `<span>Indicações: <strong class="mono">${fmtBRL(c.indVal)}</strong></span>` : ''}
               <span>SLA: <strong class="mono">${c.slaAvg !== null ? fmtNum(c.slaAvg, 1) + '%' : '--'}</strong></span>
             </div>
-            ${divBanner}
+
             <div class="btn-row">
               <button type="button" class="btn btn-sm ${c.status === 'Pago' ? '' : 'btn-ok'}" onclick="window.velvvoToggleCycleStatus('${escapeHtml(c.ci.key)}')">
                 ${c.status === 'Pago' ? 'Reabrir' : 'Marcar Pago'}
@@ -3976,14 +4024,14 @@
       if (!c) return;
       $('nf-id').value = c.nota ? c.nota.ID_Nota : ('NOTA_' + cycleKey);
       $('nf-periodo').value = cycleKey;
-      $('nf-label').textContent = `Ciclo ${c.ci.label} · Entregas ${fmtBRL(c.brutoEntregas)}` +
-        (c.bonusGerado > 0 ? ` + Bônus ${fmtBRL(c.bonusGerado)}` : '') +
-        ` = ${fmtBRL(c.calcBruto)} (${c.pkgs} pct)`;
+      $('nf-label').textContent = `Ciclo ${c.ci.label} · Nota de Pacotes: ${fmtBRL(c.brutoEntregas)} (${c.pkgsAnotados} pct)` +
+        (c.bonusGerado > 0 ? ` · Nota Bônus: ${fmtBRL(c.bonusGerado)}` : '') +
+        (c.viagensVal > 0 ? ` · Viagens: ${fmtBRL(c.viagensVal)}` : '');
       $('nf-emissao').value = c.nota ? String(c.nota.Data_Emissao || '').slice(0, 10) : '';
       $('nf-status').value = c.status;
-      $('nf-pct-amz').value = c.nota && c.nota.Pacotes_Nota_Amazon !== '' ? c.nota.Pacotes_Nota_Amazon : c.pkgs;
-      $('nf-bruto').value = c.nota && c.nota.Valor_Bruto !== '' ? c.nota.Valor_Bruto : c.calcBruto.toFixed(2);
-      $('nf-liq').value = c.nota && c.nota.Valor_Liquido !== '' ? c.nota.Valor_Liquido : c.calcLiq.toFixed(2);
+      $('nf-pct-amz').value = c.nota && c.nota.Pacotes_Nota_Amazon !== '' ? c.nota.Pacotes_Nota_Amazon : c.pkgsAnotados;
+      $('nf-bruto').value = c.nota && c.nota.Valor_Bruto !== '' ? c.nota.Valor_Bruto : c.brutoEntregas.toFixed(2);
+      $('nf-liq').value = c.nota && c.nota.Valor_Liquido !== '' ? c.nota.Valor_Liquido : c.liqEntregas.toFixed(2);
       $('nf-obs').value = c.nota ? (c.nota.Observacoes || '') : '';
       $('nf-clear-btn').classList.toggle('hidden', !c.hasOfficial);
       $('nota-modal').classList.remove('hidden');
@@ -4576,7 +4624,7 @@
           Tipo: 'Semanal',
           Periodo_Servico: periodo,
           Data_Emissao: '',
-          Pacotes_Anotados: c ? c.pkgs : 0,
+          Pacotes_Anotados: c ? c.pkgsAnotados : 0,
           Pacotes_Nota_Amazon: '',
           Valor_Bruto: '',
           Valor_Liquido: '',
@@ -4599,7 +4647,7 @@
           Tipo: 'Semanal',
           Periodo_Servico: periodo,
           Data_Emissao: $('nf-emissao').value,
-          Pacotes_Anotados: c ? c.pkgs : 0,
+          Pacotes_Anotados: c ? c.pkgsAnotados : 0,
           Pacotes_Nota_Amazon: num($('nf-pct-amz').value),
           Valor_Bruto: num($('nf-bruto').value),
           Valor_Liquido: num($('nf-liq').value),
