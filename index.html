@@ -26,6 +26,7 @@
       --glass-specular: rgba(255, 255, 255, 0.075);
       --surface-subtle: rgba(255, 255, 255, 0.032);
       --surface-input: rgba(10, 13, 19, 0.78);
+      --input-border: rgba(255, 255, 255, 0.11);
       --text-1: #F1F5F9;
       --text-2: #94A3B8;
       --text-3: #64748B;
@@ -56,13 +57,14 @@
         --bg-1: #E4EAF2;
         --bg-2: #D8E0EB;
         --grid-line: rgba(15, 23, 42, 0.045);
-        --glass-bg: rgba(255, 255, 255, 0.78);
-        --glass-bg-strong: rgba(255, 255, 255, 0.92);
-        --glass-border: rgba(15, 23, 42, 0.09);
-        --glass-border-hover: rgba(15, 23, 42, 0.19);
-        --glass-specular: rgba(255, 255, 255, 0.78);
-        --surface-subtle: rgba(15, 23, 42, 0.038);
-        --surface-input: rgba(248, 250, 252, 0.95);
+        --glass-bg: rgba(255, 255, 255, 0.84);
+        --glass-bg-strong: rgba(255, 255, 255, 0.94);
+        --glass-border: rgba(15, 23, 42, 0.095);
+        --glass-border-hover: rgba(15, 23, 42, 0.20);
+        --glass-specular: rgba(255, 255, 255, 0.85);
+        --surface-subtle: rgba(15, 23, 42, 0.035);
+        --surface-input: #FFFFFF;
+        --input-border: rgba(15, 23, 42, 0.14);
         --text-1: #0F172A;
         --text-2: #475569;
         --text-3: #64748B;
@@ -86,13 +88,14 @@
       --bg-1: #E4EAF2;
       --bg-2: #D8E0EB;
       --grid-line: rgba(15, 23, 42, 0.045);
-      --glass-bg: rgba(255, 255, 255, 0.78);
-      --glass-bg-strong: rgba(255, 255, 255, 0.92);
-      --glass-border: rgba(15, 23, 42, 0.09);
-      --glass-border-hover: rgba(15, 23, 42, 0.19);
-      --glass-specular: rgba(255, 255, 255, 0.78);
-      --surface-subtle: rgba(15, 23, 42, 0.038);
-      --surface-input: rgba(248, 250, 252, 0.95);
+      --glass-bg: rgba(255, 255, 255, 0.84);
+      --glass-bg-strong: rgba(255, 255, 255, 0.94);
+      --glass-border: rgba(15, 23, 42, 0.095);
+      --glass-border-hover: rgba(15, 23, 42, 0.20);
+      --glass-specular: rgba(255, 255, 255, 0.85);
+      --surface-subtle: rgba(15, 23, 42, 0.035);
+      --surface-input: #FFFFFF;
+      --input-border: rgba(15, 23, 42, 0.14);
       --text-1: #0F172A;
       --text-2: #475569;
       --text-3: #64748B;
@@ -197,7 +200,7 @@
     }
     .brand-sub {
       font-size: 0.69rem; color: var(--text-3); letter-spacing: 0.02em; margin-top: 2px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 155px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
     .desktop-nav {
@@ -285,9 +288,19 @@
 
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .grid-2-1 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-2-1 > :nth-child(3) { grid-column: span 2; }
+    .grid-1-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .grid-1-2 > :nth-child(1) { grid-column: span 2; }
     .grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .grid-date-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .tbr-filter-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+    .sla-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; margin-bottom: 7px; flex-wrap: nowrap;
+    }
+    .sla-header .card-title { font-size: 0.67rem; letter-spacing: 0.06em; white-space: nowrap; }
+    .sla-header .badge { font-size: 0.61rem; padding: 2px 7px; }
 
     /* Grade de 3 métricas: 2 colunas + 3ª full-width no mobile (zero aperto!), 3 colunas >= 580px */
     .metric-grid-3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -302,6 +315,8 @@
       .tbr-filter-bar { grid-template-columns: 1.4fr 1fr; }
     }
     @media (min-width: 580px) {
+      .grid-2-1, .grid-1-2 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-2-1 > :nth-child(3), .grid-1-2 > :nth-child(1) { grid-column: auto; }
       .metric-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .metric-grid-3 > :nth-child(3) {
         grid-column: auto;
@@ -409,27 +424,29 @@
     .gauge-seg.on.warn { background: var(--warn); box-shadow: 0 0 8px rgba(251, 191, 36, 0.3); }
     .gauge-seg.on.danger { background: var(--danger); box-shadow: 0 0 8px rgba(248, 113, 113, 0.3); }
 
-    /* Forms & Inputs (Alinhamento perfeito na base + 16px no mobile sem zoom Safari + Date fix iOS) */
+    /* Forms & Inputs (Alinhamento cirúrgico iOS Safari + Desktop, sem zoom e sem desvio vertical) */
     .field {
       display: flex; flex-direction: column; justify-content: flex-end;
       gap: 5px; min-width: 0;
     }
     .field label {
-      font-size: 0.71rem; font-weight: 500; color: var(--text-2);
-      letter-spacing: 0.015em; line-height: 1.25;
+      font-size: 0.72rem; font-weight: 500; color: var(--text-2);
+      letter-spacing: 0.01em; line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     input[type="text"], input[type="number"], input[type="date"], input[type="url"], select, textarea {
       display: block;
       width: 100%; max-width: 100%; min-width: 0;
-      height: 42px;
-      padding: 0 11px;
+      height: 44px;
+      padding: 10px 12px;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--glass-border);
+      border: 1px solid var(--input-border, var(--glass-border));
       background: var(--surface-input);
       color: var(--text-1);
       font-family: var(--font-ui);
       font-size: 16px; /* Evita zoom automático do Safari iOS */
-      line-height: 1.2;
+      line-height: 22px;
+      text-align: left;
       -webkit-appearance: none;
       appearance: none;
       outline: none;
@@ -437,20 +454,53 @@
     }
     input[type="number"], input[type="date"] { font-family: var(--font-mono); }
     input[type="date"] {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: flex-start;
+      justify-content: flex-start;
+      height: 44px;
+      min-height: 44px;
+      padding: 10px 12px;
+      line-height: 22px;
+      text-align: left;
       overflow: hidden;
-      padding-right: 8px;
-      font-size: 14px;
+    }
+    input[type="date"]::-webkit-date-and-time-value {
+      text-align: left !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100%;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      height: 100%;
+      line-height: 22px;
+    }
+    input[type="date"]::-webkit-datetime-edit {
+      padding: 0;
+      display: -webkit-inline-flex;
+      display: inline-flex;
+      -webkit-align-items: center;
+      align-items: center;
+      height: 100%;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      opacity: 0.6;
+      cursor: pointer;
     }
     select {
-      padding-right: 32px;
+      padding: 10px 34px 10px 12px;
       background-image: var(--select-chevron);
       background-repeat: no-repeat;
-      background-position: right 10px center;
+      background-position: right 11px center;
       text-overflow: ellipsis;
     }
     textarea {
-      height: auto; min-height: 68px; padding: 10px 11px;
-      resize: vertical; line-height: 1.4;
+      height: auto; min-height: 70px; padding: 10px 12px;
+      resize: vertical; line-height: 1.45;
     }
     input:focus, select:focus, textarea:focus {
       border-color: var(--accent);
@@ -460,7 +510,7 @@
     /* Buttons (Acabamento executivo Titanium/Obsidian) */
     .btn {
       appearance: none;
-      height: 42px; padding: 0 14px;
+      height: 44px; padding: 0 14px;
       border: 1px solid var(--glass-border);
       background: var(--surface-subtle); color: var(--text-1);
       font-family: var(--font-ui); font-size: 0.83rem; font-weight: 600;
@@ -547,17 +597,46 @@
       font-size: 0.74rem; color: var(--text-2); line-height: 1.35;
     }
 
-    /* Switch / Checkbox */
+    /* Switch estilo iOS nativo (altura idêntica aos inputs: 44px) */
     .toggle-row {
-      min-height: 42px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 8px 12px; border-radius: var(--radius-sm);
-      background: var(--surface-subtle); border: 1px solid var(--glass-border);
+      min-height: 44px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 12px; border-radius: var(--radius-sm);
+      background: var(--surface-input);
+      border: 1px solid var(--input-border, var(--glass-border));
       cursor: pointer;
     }
+    .toggle-row span {
+      white-space: normal;
+      line-height: 1.25;
+    }
     .toggle-row input[type="checkbox"] {
-      width: 18px; height: 18px; flex-shrink: 0;
-      accent-color: var(--accent); cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+      position: relative;
+      width: 42px; height: 24px; flex-shrink: 0;
+      margin: 0; padding: 0;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border-hover);
+      background: var(--surface-subtle);
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .toggle-row input[type="checkbox"]::after {
+      content: "";
+      position: absolute; top: 2px; left: 2px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--text-2);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .toggle-row input[type="checkbox"]:checked {
+      background: var(--ok);
+      border-color: transparent;
+    }
+    .toggle-row input[type="checkbox"]:checked::after {
+      transform: translateX(18px);
+      background: #FFFFFF;
     }
 
     /* Mobile Floating Bottom Nav */
@@ -648,7 +727,13 @@
       main { padding: 22px 20px 44px; }
       input[type="text"], input[type="number"], input[type="date"], input[type="url"], select, textarea {
         font-size: 0.875rem;
+        height: 42px;
+        min-height: 42px;
+        padding-top: 9px;
+        padding-bottom: 9px;
       }
+      .toggle-row { min-height: 42px; }
+      .btn { height: 42px; }
       .bento-home {
         grid-template-columns: repeat(12, minmax(0, 1fr));
         align-items: start;
@@ -900,15 +985,15 @@
         <!-- SLA Compact Strip (Lado a lado no mobile e no PC!) -->
         <div class="span-12 grid-2">
           <div class="glass card-compact">
-            <div class="card-header" style="margin-bottom:6px">
-              <span class="card-title">SLA do Dia</span>
+            <div class="sla-header">
+              <span class="card-title">SLA Dia</span>
               <span class="badge" id="amz-day-sla-badge">--</span>
             </div>
             <div class="kpi-value-sm" id="amz-day-sla-val">--</div>
             <div class="kpi-sub" id="amz-day-summary">Sem movimento</div>
           </div>
           <div class="glass card-compact">
-            <div class="card-header" style="margin-bottom:6px">
+            <div class="sla-header">
               <span class="card-title">SLA Semana</span>
               <span class="badge" id="amz-week-sla-badge">--</span>
             </div>
@@ -920,7 +1005,7 @@
         <!-- Daily Entry Form -->
         <div class="glass card span-7 sticky-desktop">
           <div class="card-header">
-            <span class="card-title">Lançamento Diário — Amazon Hub</span>
+            <span class="card-title">Lançamento Diário</span>
             <span class="badge badge-accent mono" id="amz-cycle-tag">--</span>
           </div>
           <form id="amz-form" class="list-stack">
@@ -974,7 +1059,7 @@
                 <div class="card-title">Operação de Resgate (Opcional)</div>
                 <span class="dim mono" style="font-size:0.68rem" id="amz-resgate-rate-hint">Auto: Qtd × R$ 2,31 (editável)</span>
               </div>
-              <div class="grid-3">
+              <div class="grid-2-1">
                 <div class="field">
                   <label for="amz-resgate-qtd">Qtd. Resgate</label>
                   <input type="number" id="amz-resgate-qtd" min="0" step="1" value="0" />
@@ -984,7 +1069,7 @@
                   <input type="number" id="amz-resgate-valor" min="0" step="0.01" value="0" />
                 </div>
                 <div class="field">
-                  <label for="amz-resgate-origem">HUB Ofensor</label>
+                  <label for="amz-resgate-origem">Origem do Resgate</label>
                   <input type="text" id="amz-resgate-origem" placeholder="Digite aqui o HUB ofensor" />
                 </div>
               </div>
@@ -1229,7 +1314,7 @@
         <div class="glass card span-7">
           <div class="card-header">
             <span class="card-title">Histórico de Turnos</span>
-            <select id="apps-filter-plat" style="width:auto;height:34px;font-size:0.76rem">
+            <select id="apps-filter-plat" style="width:auto;height:34px;min-height:34px;padding:0 28px 0 10px;font-size:0.76rem">
               <option value="ALL">Todas</option>
               <option value="Uber">Uber</option>
               <option value="99">99</option>
@@ -1323,11 +1408,11 @@
                 </div>
                 <div class="grid-3">
                   <div class="field">
-                    <label for="ev-soc-ini">Bat. Início (%)</label>
+                    <label for="ev-soc-ini">Início (%)</label>
                     <input type="number" id="ev-soc-ini" min="0" max="100" step="1" value="20" />
                   </div>
                   <div class="field">
-                    <label for="ev-soc-fim">Bat. Fim (%)</label>
+                    <label for="ev-soc-fim">Fim (%)</label>
                     <input type="number" id="ev-soc-fim" min="0" max="100" step="1" value="80" />
                   </div>
                   <div class="field">
@@ -1778,7 +1863,7 @@
               <select id="cfg-v-versao"></select>
             </div>
           </div>
-          <div class="grid-3">
+          <div class="grid-1-2">
             <div class="field">
               <label for="cfg-v-prop">Propulsão</label>
               <select id="cfg-v-prop">
@@ -2406,11 +2491,19 @@
       return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
     }
 
-    function formatVehicleShort(c) {
-      const marca = String(c.VEICULO_MARCA || '').trim();
+    function formatPropLabel(prop) {
+      if (prop === 'Combustao') return 'Flex';
+      return prop || 'BEV';
+    }
+
+    function formatVehicleShort(c, compact = false) {
+      let marca = String(c.VEICULO_MARCA || '').trim();
       const modelo = String(c.VEICULO_MODELO || '').trim();
       if (!modelo) return marca || 'Veículo';
-      // Evita repetição "MG MG4 Urban"
+      if (compact) {
+        const abbr = { Volkswagen: 'VW', Chevrolet: 'Chev.', 'Caoa Chery': 'Chery', Personalizado: '' };
+        if (abbr[marca] !== undefined) marca = abbr[marca];
+      }
       if (marca && modelo.toUpperCase().startsWith(marca.toUpperCase())) return modelo;
       return `${marca} ${modelo}`.trim();
     }
@@ -2923,8 +3016,8 @@
       // Cockpit do Veículo
       const c = state.config;
       const shortCar = formatVehicleShort(c);
-      $('topbar-vehicle-label').textContent = `${shortCar} · ${tel.prop}`;
-      $('home-propulsion-badge').textContent = tel.prop;
+      $('topbar-vehicle-label').textContent = `${formatVehicleShort(c, true)} · ${formatPropLabel(tel.prop)}`;
+      $('home-propulsion-badge').textContent = formatPropLabel(tel.prop);
       $('home-base-badge').textContent = tel.usingReal ? 'Base Real' : 'Fábrica';
       $('home-base-badge').className = 'badge ' + (tel.usingReal ? 'badge-ok' : 'badge-accent');
       $('home-car-name').textContent = `${shortCar} (${c.VEICULO_ANO})`;
@@ -3289,7 +3382,7 @@
       const tel = computeVehicleTelemetry();
       const c = state.config;
 
-      $('veh-prop-tag').textContent = tel.prop;
+      $('veh-prop-tag').textContent = formatPropLabel(tel.prop);
       $('veh-base-tag').textContent = tel.usingReal ? 'Real' : 'Fábrica';
       $('veh-base-tag').className = 'badge ' + (tel.usingReal ? 'badge-ok' : 'badge-accent');
       $('veh-title-card').textContent = `${formatVehicleShort(c)} (${c.VEICULO_ANO})`;
